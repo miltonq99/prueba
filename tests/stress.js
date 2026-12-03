@@ -12,7 +12,7 @@ const { chromium } = require('playwright');
   await page.goto('file://' + path.resolve(__dirname, '..', 'index.html'));
   const files = fs.readdirSync(dir).map((f) => path.join(dir, f));
   const t0 = Date.now();
-  await page.setInputFiles('#folderInput', dir);
+  await page.setInputFiles('#fileInput', files);
   let last = '';
   while (true) {
     const st = await page.evaluate(() => {

@@ -29,7 +29,7 @@ Pensado para bibliotecas de miles de pistas:
 - **Tabla virtualizada**: solo se dibujan las filas visibles, de modo que búsqueda, filtros (energía, BPM, tonalidad, compatibles) y ordenación siguen siendo fluidos con decenas de miles de pistas.
 - **Escritura de tags por lotes directamente en los archivos** (Chrome/Edge): al importar con *+ Carpeta* se pide permiso una sola vez para toda la carpeta. Si no hay permiso, se pueden guardar copias en otra carpeta o descargarlas.
 
-Rendimiento medido: ~0,3 s de cálculo por minuto de audio y proceso (ver `tests/stress.js`).
+Rendimiento medido (contenedor de 4 núcleos, 3 procesos): **240 pistas (~5,5 h de audio) analizadas en 48 s, sin errores**, y una tabla de 20 000 pistas que sigue filtrando y desplazándose con fluidez (ver `tests/stress.js`).
 
 ## Atajos de teclado
 
