@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HarmoniKey — Análisis armónico para DJs</title>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo" aria-hidden="true"></span>HarmoniKey <small>análisis armónico para DJs</small></div>
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="library" role="tab">Biblioteca</button>
+    <button class="tab" data-tab="mix" role="tab">Mix Builder <span id="mixCount" class="pill">0</span></button>
+  </nav>
+  <div class="actions">
+    <button id="btnAddFiles" class="btn primary" title="Añadir archivos de audio">+ Archivos</button>
+    <button id="btnAddFolder" class="btn primary" title="Añadir una carpeta completa (incluye subcarpetas)">+ Carpeta</button>
+    <div class="menu">
+      <button class="btn" id="btnExport">Exportar ▾</button>
+      <div class="menu-list" id="exportMenu" hidden>
+        <button data-export="csv">CSV de la biblioteca (filtrada)</button>
+        <button data-export="m3u-sel">M3U8 de la selección</button>
+        <button data-export="rekordbox">rekordbox XML (BPM, tonalidad, cues)</button>
+        <button data-export="json">Copia de seguridad (JSON)</button>
+        <button data-export="import-json">Restaurar copia (JSON)…</button>
+      </div>
+    </div>
+    <button id="btnSettings" class="btn" title="Ajustes">⚙</button>
+  </div>
+  <input type="file" id="fileInput" multiple accept="audio/*,.mp3,.wav,.aiff,.aif,.flac,.m4a,.aac,.ogg,.opus" hidden>
+  <input type="file" id="folderInput" webkitdirectory multiple hidden>
+  <input type="file" id="jsonInput" accept=".json,application/json" hidden>
+</header>
+
+<section id="queueBar" class="queuebar" hidden>
+  <div class="qinfo"><strong id="qText">Analizando…</strong> <span id="qEta"></span></div>
+  <div class="progress"><div id="qProgress"></div></div>
+  <button id="btnPause" class="btn small">Pausar</button>
+  <button id="btnCancel" class="btn small">Cancelar</button>
+</section>
+
+<main>
+  <!-- ======================= BIBLIOTECA ======================= -->
+  <section id="view-library" class="view active">
+    <div class="lib-layout">
+      <div class="lib-main">
+        <div class="toolbar">
+          <input id="search" type="search" placeholder="Buscar artista, título, tonalidad (8A), BPM…" autocomplete="off">
+          <label class="rng">Energía <input id="eMin" type="number" min="1" max="10" value="1"> – <input id="eMax" type="number" min="1" max="10" value="10"></label>
+          <label class="rng">BPM <input id="bMin" type="number" min="0" max="300" placeholder="min"> – <input id="bMax" type="number" min="0" max="300" placeholder="max"></label>
+          <label class="chk"><input type="checkbox" id="onlyCompat"> Solo compatibles con la selección</label>
+          <span id="keyFilterChip" class="chip" hidden></span>
+          <span class="spacer"></span>
+          <button id="btnAnalyze" class="btn">Analizar pendientes</button>
+          <button id="btnReanalyze" class="btn">Re-analizar selección</button>
+          <button id="btnWriteTags" class="btn accent">Escribir tags</button>
+          <button id="btnAddToMix" class="btn">→ Mix</button>
+          <button id="btnRemove" class="btn danger" title="Quitar de la biblioteca (no borra archivos)">Quitar</button>
+        </div>
+        <div class="table" id="table">
+          <div class="thead" id="thead">
+            <div data-sort="play"></div>
+            <div data-sort="artist">Artista</div>
+            <div data-sort="title">Título</div>
+            <div data-sort="key">Tonalidad</div>
+            <div data-sort="bpm">BPM</div>
+            <div data-sort="energy">Energía</div>
+            <div data-sort="duration">Duración</div>
+            <div data-sort="cues">Cues</div>
+            <div data-sort="status">Estado</div>
+          </div>
+          <div class="tbody" id="tbody" tabindex="0">
+            <div class="spacer-v" id="spacer"></div>
+            <div class="rows" id="rows"></div>
+            <div class="empty" id="emptyState">
+              <div class="drop-hint">
+                <h2>Arrastra aquí tu música</h2>
+                <p>Archivos o carpetas completas (MP3, WAV, AIFF, FLAC, M4A, OGG). Se analizan en paralelo: tonalidad, BPM, energía y cue points.</p>
+                <p><button class="btn primary" data-act="files">+ Archivos</button> <button class="btn primary" data-act="folder">+ Carpeta</button></p>
+                <p class="muted">Todo se procesa localmente en tu navegador; ningún audio sale de tu equipo.</p>
+              </div>
+            </div>
+          </div>
+          <div class="tfoot" id="tfoot"></div>
+        </div>
+      </div>
+      <aside class="side">
+        <div class="panel">
+          <h3>Rueda armónica <button id="btnClearKey" class="link" hidden>quitar filtro</button></h3>
+          <svg id="wheel" viewBox="-160 -160 320 320" role="img" aria-label="Rueda Camelot"></svg>
+          <p class="muted small">Clic en una tonalidad para filtrar. Resaltadas: compatibles con la pista seleccionada.</p>
+        </div>
+        <div class="panel">
+          <h3>Resumen</h3>
+          <div id="stats" class="stats"></div>
+        </div>
+      </aside>
+    </div>
+
+    <section class="detail" id="detail">
+      <div class="detail-empty" id="detailEmpty">Selecciona una pista para ver forma de onda, cue points y sugerencias de mezcla.</div>
+      <div class="detail-body" id="detailBody" hidden>
+        <div class="detail-head">
+          <button id="btnPlay" class="btn round" title="Reproducir / pausa (espacio)">▶</button>
+          <div class="dtitle"><div id="dTitle"></div><div id="dArtist" class="muted"></div></div>
+          <div class="dmeta" id="dMeta"></div>
+          <div class="pitch">
+            <label>Pitch <input type="range" id="pitch" min="-8" max="8" step="0.1" value="0"> <span id="pitchVal">0.0%</span></label>
+            <div id="pitchInfo" class="muted small"></div>
+          </div>
+        </div>
+        <div class="wave-wrap">
+          <canvas id="wave" height="110"></canvas>
+          <div class="time" id="dTime">0:00 / 0:00</div>
+        </div>
+        <div class="cues-row">
+          <div id="cueButtons" class="cue-buttons"></div>
+          <button id="btnAddCue" class="btn small" title="Añadir cue en la posición actual (ajustado al beat)">+ Cue</button>
+        </div>
+        <div class="detail-cols">
+          <div class="col">
+            <h4>Análisis</h4>
+            <div id="dAnalysis"></div>
+          </div>
+          <div class="col wide">
+            <h4>Sugerencias de mezcla <span class="muted small">(tonalidad, BPM y energía)</span></h4>
+            <div id="suggestions" class="suggestions"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <!-- ======================= MIX BUILDER ======================= -->
+  <section id="view-mix" class="view">
+    <div class="mix-layout">
+      <div class="mix-main">
+        <div class="toolbar">
+          <label>Curva de energía
+            <select id="mixMode">
+              <option value="up">Ascendente (warm-up → pico)</option>
+              <option value="wave">Ola (sube y baja)</option>
+              <option value="free">Libre (solo armonía)</option>
+            </select>
+          </label>
+          <button id="btnMixOrder" class="btn accent">Ordenar armónicamente</button>
+          <span class="spacer"></span>
+          <button id="btnMixM3U" class="btn">Exportar M3U8</button>
+          <button id="btnMixCSV" class="btn">Exportar CSV</button>
+          <button id="btnMixClear" class="btn danger">Vaciar</button>
+        </div>
+        <canvas id="mixChart" height="140"></canvas>
+        <div id="mixScore" class="mix-score"></div>
+        <ol id="mixList" class="mix-list"></ol>
+        <div id="mixEmpty" class="empty-inline">Añade pistas desde la Biblioteca (selecciónalas y pulsa <b>→ Mix</b>) o usa el botón “+” de las sugerencias.</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="dropOverlay" class="drop-overlay" hidden><div>Suelta archivos o carpetas para añadirlos</div></div>
+
+<dialog id="settings">
+  <form method="dialog">
+    <h2>Ajustes</h2>
+    <fieldset>
+      <legend>Notación de tonalidad</legend>
+      <select id="setNotation">
+        <option value="camelot">Camelot (8A)</option>
+        <option value="musical">Musical (Am)</option>
+        <option value="openkey">Open Key (1m)</option>
+        <option value="both">Camelot + musical (8A / Am)</option>
+      </select>
+    </fieldset>
+    <fieldset>
+      <legend>Escritura de tags (MP3 / ID3v2)</legend>
+      <label class="chk"><input type="checkbox" id="setTagKey"> Tonalidad en el campo “Key” (TKEY)</label>
+      <label class="sub">Formato del campo Key
+        <select id="setTagKeyFmt">
+          <option value="notation">Igual que la notación elegida</option>
+          <option value="musical">Musical estándar (Am)</option>
+          <option value="camelot">Camelot (8A)</option>
+        </select></label>
+      <label class="chk"><input type="checkbox" id="setTagBpm"> BPM (TBPM)</label>
+      <label class="chk"><input type="checkbox" id="setTagComment"> Comentario</label>
+      <label class="sub">Plantilla del comentario <input type="text" id="setCommentTpl"></label>
+      <label class="chk"><input type="checkbox" id="setTagTitle"> Prefijo de tonalidad en el título (“8A - Título”)</label>
+      <p class="muted small">Variables: {key} {camelot} {musical} {openkey} {bpm} {energy} {comment} (comentario original).<br>
+      Si importas con “+ Carpeta” en Chrome/Edge los tags se escriben directamente en tus archivos. En otros casos puedes guardar copias en otra carpeta o descargarlas.</p>
+    </fieldset>
+    <fieldset>
+      <legend>Análisis</legend>
+      <label>Procesos en paralelo <input type="number" id="setWorkers" min="1" max="8"></label>
+      <label>Cue points por pista <input type="number" id="setMaxCues" min="2" max="8"></label>
+    </fieldset>
+    <fieldset>
+      <legend>Datos</legend>
+      <button type="button" id="btnClearLib" class="btn danger">Vaciar biblioteca y caché</button>
+    </fieldset>
+    <menu><button class="btn primary" value="ok">Cerrar</button></menu>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" hidden></div>
+<audio id="audio" preload="auto"></audio>
+
+<script src="js/camelot.js"></script>
+<script src="js/analysis.js"></script>
+<script src="js/id3.js"></script>
+<script src="js/store.js"></script>
+<script src="js/exporters.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "harmonikey",
+  "version": "1.0.0",
+  "description": "Análisis armónico para DJs: tonalidad, BPM, energía, cue points y mezcla armónica, en el navegador.",
+  "private": true,
+  "scripts": {
+    "test": "node tests/analysis.test.js && node tests/id3.test.js"
+  },
+  "license": "MIT"
+}
